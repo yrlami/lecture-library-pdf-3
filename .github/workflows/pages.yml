@@ -1,0 +1,34 @@
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - name: Copy PDFs from releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir _site
+          for c in calculus engineering-math ml-math coding-test python-computation sensors-bigdata psychology persuasion social-psychology; do
+            gh release download "$c" -R yrlami/lecture-atlas-pdf -p '*.pdf' -D "_site/$c"
+          done
+          test "$(find _site -name '*.pdf' | wc -l)" -eq 128
+          test "$(find _site -name '*.pdf' -printf '%s\n' | awk '{s+=$1} END {printf "%d", s}')" -eq 495767046
+          echo '<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=/lecture-library/"><title>강의노트 도서관</title>' > _site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: d
+        uses: actions/deploy-pages@v5
